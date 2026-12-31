@@ -19,12 +19,16 @@ import { renderEvalGraph } from './graph';
 import { formatMove, formatMoveShort, getCopy, summarizeMove, type Copy, type Locale, type MoveSummary } from './i18n';
 import { el, renderBoard, renderMarket, tileEl, type MoveMark, type Selection, type ViewModel } from './render';
 
+// 対人戦では HUMAN = プレイヤー1、AI = プレイヤー2 として扱う
 const HUMAN = 0;
 const AI = 1;
 
+export type Opponent = 'ai' | 'human';
+/** 対人戦では 'human' = プレイヤー1、'ai' = プレイヤー2 が先手 */
 export type StartChoice = 'human' | 'ai' | 'random';
 
 export interface Settings {
+  opponent: Opponent;
   level: Level;
   start: StartChoice;
   locale: Locale;
@@ -170,6 +174,21 @@ export class Game {
     });
   }
 
+  /** 同じ PC で 2 人が交代で指す対局か */
+  private get pvp(): boolean {
+    return this.settings.opponent === 'human';
+  }
+
+  private get names(): readonly [string, string] {
+    const copy = getCopy(this.settings.locale);
+    return this.pvp ? [copy.player1, copy.player2] : [copy.you, copy.ai];
+  }
+
+  /** 棋譜とグラフは幅が狭いので短い名前を使う */
+  private get shortNames(): readonly [string, string] {
+    return this.pvp ? ['P1', 'P2'] : this.names;
+  }
+
   setLocale(locale: Locale): void {
     this.settings.locale = locale;
     this.render();
@@ -262,7 +281,7 @@ export class Game {
   }
 
   private canAct(): boolean {
-    return this.mode === 'play' && this.phase === 'idle' && !this.state[OVER] && this.state[CUR] === HUMAN;
+    return this.mode === 'play' && this.phase === 'idle' && !this.state[OVER] && (this.pvp || this.state[CUR] === HUMAN);
   }
 
   private undo(): void {
@@ -292,7 +311,7 @@ export class Game {
     this.pendingMove = null;
     this.phase = 'moving';
     applyMove(this.state, m);
-    this.lastDest = player === AI ? { player, dest: moveDest(m) } : null;
+    this.lastDest = this.pvp || player === AI ? { player, dest: moveDest(m) } : null;
     await this.stage.animateMove(before, m, () => this.render());
     if (token !== this.token) return;
 
@@ -324,7 +343,7 @@ export class Game {
   }
 
   private async continueTurn(token: number): Promise<void> {
-    if (token !== this.token || this.state[OVER] || this.state[CUR] !== AI) return;
+    if (token !== this.token || this.pvp || this.state[OVER] || this.state[CUR] !== AI) return;
     this.phase = 'thinking';
     this.render();
     const started = performance.now();
@@ -468,9 +487,8 @@ export class Game {
     return {
       state,
       locale: this.settings.locale,
-      human: HUMAN,
-      names: [copy.you, copy.ai],
-      tags: ['', copy.levels[this.level]],
+      names: this.names,
+      tags: ['', this.pvp ? '' : copy.levels[this.level]],
       selected: this.selected,
       pending: ply ? mark(ply.move, ply.player) : this.pendingMove,
       suggestion: ply && best !== undefined && best >= 0 && !sameMove(ply.state, best, ply.move) ? mark(best, ply.player) : null,
@@ -502,6 +520,7 @@ export class Game {
     const copy = getCopy(this.settings.locale);
     const st = this.dom.status;
     st.className = 'status';
+    st.classList.toggle('p2', s[CUR] === AI);
     st.replaceChildren();
     if (this.mode === 'review') {
       const f = this.finalState!;
@@ -518,14 +537,14 @@ export class Game {
     } else if (this.phase === 'thinking') {
       st.textContent = copy.aiThinking(round);
       st.classList.add('thinking');
-    } else if (s[CUR] === AI) {
+    } else if (s[CUR] === AI && !this.pvp) {
       st.textContent = copy.aiMoving(round);
       st.classList.add('busy');
     } else if (this.selected) {
       st.append(copy.chooseDestination(round, copy.colors[this.selected.color]));
       st.classList.add('mine');
     } else {
-      st.textContent = copy.yourTurn(round);
+      st.textContent = this.pvp ? copy.playerTurn(round, this.names[s[CUR]]) : copy.yourTurn(round);
       st.classList.add('mine');
     }
   }
@@ -555,7 +574,7 @@ export class Game {
       const li = el('li', `mv ${ply.player === HUMAN ? 'me' : 'ai'}`);
       li.append(
         el('span', 'mv-no', String(i + 1)),
-        el('span', 'mv-who', ply.player === HUMAN ? copy.you : copy.ai),
+        el('span', 'mv-who', this.shortNames[ply.player]),
         this.moveTiles(ply.summary),
         el('span', 'mv-text', formatMoveShort(ply.summary, this.settings.locale)),
       );
@@ -577,7 +596,7 @@ export class Game {
         const res = el('li', 'round-result');
         done.report.players.forEach((pr, p) => {
           const d = pr.scoreAfter - pr.scoreBefore;
-          res.append(el('span', p === HUMAN ? 'me' : 'ai', copy.roundGain(p === HUMAN ? copy.you : copy.ai, `${d >= 0 ? '+' : ''}${d} → ${pr.scoreAfter}`)));
+          res.append(el('span', p === HUMAN ? 'me' : 'ai', copy.roundGain(this.names[p], `${d >= 0 ? '+' : ''}${d} → ${pr.scoreAfter}`)));
         });
         ul.append(res);
       }
@@ -593,7 +612,7 @@ export class Game {
   private formatEval(a: Analysis | null, copy: Copy): string {
     if (!a) return '…';
     const v = Math.round(a.value * 10) / 10;
-    const text = Math.abs(v) < 0.5 ? copy.evenEval : `${v > 0 ? copy.youBetter : copy.aiBetter} +${Math.abs(v).toFixed(1)}`;
+    const text = Math.abs(v) < 0.5 ? copy.evenEval : `${this.names[v > 0 ? HUMAN : AI]} +${Math.abs(v).toFixed(1)}`;
     return a.decided && Math.abs(v) >= 0.5 ? `${text} (${copy.decided})` : text;
   }
 
@@ -626,7 +645,7 @@ export class Game {
       roundStarts: this.rounds.filter((r) => r.atPly < n).map((r) => ({ index: r.atPly, round: r.round + 1 })),
       marks,
       cursor: this.cursor,
-      labels: { above: copy.youBetter, below: copy.aiBetter, round: copy.roundShort },
+      labels: { above: this.shortNames[HUMAN], below: this.shortNames[AI], round: copy.roundShort },
       describe: (i) => {
         const where = i >= n ? copy.finalPosition : i === 0 ? copy.startPosition : copy.plyLabel(i, this.plies[i].round);
         return `${where} · ${this.formatEval(this.evalAt(i), copy)}`;
@@ -667,12 +686,12 @@ export class Game {
     if (!ply) {
       info.append(el('div', 'ri-title', copy.finalPosition));
       const f = this.finalState!;
-      info.append(el('div', 'ri-eval', `${copy.you} ${f[pOff(HUMAN) + P_SCORE]} – ${f[pOff(AI) + P_SCORE]} ${copy.ai}`));
+      info.append(el('div', 'ri-eval', `${this.names[HUMAN]} ${f[pOff(HUMAN) + P_SCORE]} – ${f[pOff(AI) + P_SCORE]} ${this.names[AI]}`));
     } else {
       info.append(el('div', 'ri-title', copy.plyLabel(this.cursor + 1, ply.round)));
       const mv = el('div', `ri-move ${ply.player === HUMAN ? 'me' : 'ai'}`);
       mv.append(
-        el('span', 'mv-who', ply.player === HUMAN ? copy.you : copy.ai),
+        el('span', 'mv-who', this.names[ply.player]),
         this.moveTiles(ply.summary),
         el('span', '', formatMoveShort(ply.summary, this.settings.locale)),
       );
@@ -707,11 +726,11 @@ export class Game {
     const m = this.dom.modal;
     m.replaceChildren();
     const box = el('div', 'modal-box result-box');
-    box.append(el('p', `result ${w === HUMAN ? 'win' : w === AI ? 'lose' : 'draw'}`, this.resultLabel(w)));
+    box.append(el('p', `result ${w !== HUMAN && w !== AI ? 'draw' : w === HUMAN || this.pvp ? 'win' : 'lose'}`, this.resultLabel(w)));
     const scores = el('div', 'final-scores');
     for (const p of [HUMAN, AI]) {
       const card = el('div', `final-card ${p === HUMAN ? 'me' : 'ai'}${w === p ? ' winner' : ''}`);
-      card.append(el('span', 'fc-name', p === HUMAN ? copy.you : copy.ai), el('b', 'fc-score', String(f[pOff(p) + P_SCORE])));
+      card.append(el('span', 'fc-name', this.names[p]), el('b', 'fc-score', String(f[pOff(p) + P_SCORE])));
       const bonus = this.rounds[this.rounds.length - 1]?.report.players[p].bonus;
       const ul = el('ul', 'fc-bonus');
       if (bonus?.rows) ul.append(el('li', '', copy.rowBonus(bonus.rows)));
@@ -745,6 +764,8 @@ export class Game {
 
   private resultLabel(winnerId: number): string {
     const copy = getCopy(this.settings.locale);
-    return winnerId === HUMAN ? copy.youWin : winnerId === AI ? copy.aiWin : copy.draw;
+    if (winnerId !== HUMAN && winnerId !== AI) return copy.draw;
+    if (this.pvp) return copy.playerWins(this.names[winnerId]);
+    return winnerId === HUMAN ? copy.youWin : copy.aiWin;
   }
 }

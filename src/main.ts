@@ -1,9 +1,10 @@
 import type { Level } from './ai/worker';
 import type { AnimSpeed } from './ui/animate';
-import { Game, type Settings, type StartChoice } from './ui/controller';
+import { Game, type Opponent, type Settings, type StartChoice } from './ui/controller';
 import { applyStaticText, type Locale } from './ui/i18n';
 
 const SETTINGS_KEY = 'azul-settings';
+const OPPONENTS: readonly Opponent[] = ['ai', 'human'];
 const LEVELS: readonly Level[] = ['easy', 'normal', 'hard', 'max'];
 const START_CHOICES: readonly StartChoice[] = ['human', 'ai', 'random'];
 const LOCALES: readonly Locale[] = ['en', 'ja'];
@@ -25,12 +26,13 @@ function browserLocale(): Locale {
 }
 
 function loadSettings(): Settings {
-  const defaults: Settings = { level: 'max', start: 'random', locale: browserLocale(), anim: 'normal', showGain: true };
+  const defaults: Settings = { opponent: 'ai', level: 'max', start: 'random', locale: browserLocale(), anim: 'normal', showGain: true };
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
     if (!saved || typeof saved !== 'object') return defaults;
     const values = saved as Record<string, unknown>;
     return {
+      opponent: isOneOf(values.opponent, OPPONENTS) ? values.opponent : defaults.opponent,
       level: isOneOf(values.level, LEVELS) ? values.level : defaults.level,
       start: isOneOf(values.start, START_CHOICES) ? values.start : defaults.start,
       locale: isOneOf(values.locale, LOCALES) ? values.locale : defaults.locale,
@@ -55,8 +57,22 @@ function radio(form: HTMLFormElement, name: string): RadioNodeList {
   return form.elements.namedItem(name) as RadioNodeList;
 }
 
+/** 対戦相手によって変わる文言は data-i18n のキーを差し替える(言語を切り替えても保たれる) */
+function syncTagline(): void {
+  $('tagline').dataset.i18n = settings.opponent === 'human' ? 'taglinePvp' : 'tagline';
+  applyStaticText(settings.locale);
+}
+
+function syncNewGameForm(): void {
+  const pvp = radio(newGameForm, 'opponent').value === 'human';
+  $('level-choice').hidden = pvp;
+  $('start-first').dataset.i18n = pvp ? 'player1' : 'startYou';
+  $('start-second').dataset.i18n = pvp ? 'player2' : 'startAi';
+  applyStaticText(settings.locale);
+}
+
 const settings = loadSettings();
-applyStaticText(settings.locale);
+syncTagline();
 
 const game = new Game(
   {
@@ -78,8 +94,10 @@ let started = false;
 const cancelButton = newGameForm.querySelector<HTMLButtonElement>('button[value="cancel"]')!;
 
 function openNewGame(): void {
+  radio(newGameForm, 'opponent').value = settings.opponent;
   radio(newGameForm, 'level').value = settings.level;
   radio(newGameForm, 'start').value = settings.start;
+  syncNewGameForm();
   // 最初の 1 局は始めるしかないので取り消せない
   cancelButton.hidden = !started;
   newGameDialog.returnValue = '';
@@ -90,6 +108,7 @@ newGameDialog.addEventListener('cancel', (e) => {
   if (!started) e.preventDefault();
 });
 
+newGameForm.addEventListener('change', syncNewGameForm);
 $('new-game').addEventListener('click', openNewGame);
 newGameDialog.addEventListener('close', () => {
   if (newGameDialog.returnValue !== 'start') {
@@ -97,11 +116,14 @@ newGameDialog.addEventListener('close', () => {
     if (!started) openNewGame();
     return;
   }
+  const opponent = radio(newGameForm, 'opponent').value;
   const level = radio(newGameForm, 'level').value;
   const start = radio(newGameForm, 'start').value;
+  if (isOneOf(opponent, OPPONENTS)) settings.opponent = opponent;
   if (isOneOf(level, LEVELS)) settings.level = level;
   if (isOneOf(start, START_CHOICES)) settings.start = start;
   saveSettings();
+  syncTagline();
   started = true;
   game.start(settings);
 });

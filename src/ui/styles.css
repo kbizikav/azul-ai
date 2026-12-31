@@ -241,6 +241,10 @@ button.ghost:hover:not(:disabled) {
   background: var(--you);
   box-shadow: 0 0 0 4px rgba(74, 155, 255, 0.2);
 }
+.status.mine.p2::before {
+  background: var(--ai);
+  box-shadow: 0 0 0 4px rgba(255, 138, 76, 0.2);
+}
 .status.thinking::before,
 .status.busy::before {
   background: var(--ai);
@@ -1131,6 +1135,9 @@ dialog button:not(.primary):hover:not(:disabled) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.choice[hidden] {
+  display: none;
 }
 .choice legend {
   font-size: 0.78rem;

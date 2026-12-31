@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AiRequest } from '../src/ai/worker';
 import { Searcher } from '../src/ai/search';
-import { Game } from '../src/ui/controller';
+import { Game, type Opponent } from '../src/ui/controller';
 import { applyStaticText, type Locale } from '../src/ui/i18n';
 
 class FakeWorker {
@@ -34,8 +34,8 @@ beforeAll(() => {
   document.body.innerHTML = html.split('<body>')[1].split('<script')[0];
 });
 
-function makeGame(start: 'human' | 'ai', locale: Locale = 'ja'): Game {
-  const settings = { level: 'hard' as const, start, locale, anim: 'off' as const, showGain: true };
+function makeGame(start: 'human' | 'ai', locale: Locale = 'ja', opponent: Opponent = 'ai'): Game {
+  const settings = { opponent, level: 'hard' as const, start, locale, anim: 'off' as const, showGain: true };
   const game = new Game(
     {
       aiBoard: $('board-ai'),
@@ -143,4 +143,49 @@ describe('UI', () => {
     expect(document.querySelector('#market .tile.clickable')).not.toBeNull();
     expect($<HTMLButtonElement>('undo').disabled).toBe(true);
   });
+
+  it('対人戦: 2人が交互に自分のボードへ置き、AI は指さずに終局まで進む', async () => {
+    makeGame('ai', 'ja', 'human');
+    const boards = ['board-human', 'board-ai'] as const;
+    const modal = $<HTMLDialogElement>('modal');
+    const active = () => boards.findIndex((id) => $(id).classList.contains('active'));
+    const targets = (id: string) => document.querySelectorAll(`#${id} .target`).length;
+    const moves = () => document.querySelectorAll('#log li.mv').length;
+    const place = () => {
+      const player = active();
+      document.querySelector<HTMLElement>('#market .tile.clickable')!.click();
+      expect(targets(boards[player])).toBeGreaterThan(0);
+      expect(targets(boards[1 - player])).toBe(0);
+      document.querySelector<HTMLElement>(`#${boards[player]} .target`)!.click();
+    };
+
+    expect(active()).toBe(1);
+    expect($('status').textContent).toContain('プレイヤー2の番');
+    place();
+    await tick();
+    expect(active()).toBe(0);
+    expect($('status').textContent).toContain('プレイヤー1の番');
+
+    // 1手戻すは直前の 1 手だけを取り消す
+    place();
+    await tick();
+    expect(moves()).toBe(2);
+    $<HTMLButtonElement>('undo').click();
+    expect(moves()).toBe(1);
+    expect(active()).toBe(0);
+
+    let placed = 1;
+    for (let step = 0; step < 5000 && !modal.open; step++) {
+      if (document.querySelector('#market .tile.clickable')) {
+        place();
+        placed++;
+      }
+      await tick();
+    }
+    expect(modal.open).toBe(true);
+    expect(moves()).toBe(placed); // すべて人が指した手
+    expect(modal.querySelector('.result')!.textContent).toMatch(/プレイヤー[12]の勝ち|引き分け/);
+    expect(modal.querySelector('.result.lose')).toBeNull();
+    modal.close();
+  }, 120000);
 });

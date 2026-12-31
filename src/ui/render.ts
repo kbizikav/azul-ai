@@ -38,7 +38,6 @@ export interface MoveMark extends Selection {
 export interface ViewModel {
   state: State;
   locale: Locale;
-  human: number;
   /** プレイヤーごとの表示名 */
   names: readonly string[];
   /** 名前の横に出す補足(AI の強さなど) */
@@ -173,8 +172,7 @@ export function renderBoard(root: HTMLElement, vm: ViewModel, player: number, h:
   const copy = getCopy(vm.locale);
   const o = pOff(player);
   const wall = s[o + P_WALL];
-  const isHuman = player === vm.human;
-  const sel = isHuman && vm.interactive ? vm.selected : null;
+  const sel = vm.interactive && s[CUR] === player ? vm.selected : null;
   const marks = (m: MoveMark | null, dest: number): boolean => !!m && m.player === player && m.dest === dest;
   root.replaceChildren();
   root.dataset.player = String(player);

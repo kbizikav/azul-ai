@@ -20,8 +20,9 @@
 | | |
 | --- | --- |
 | 🎯 **Pick your challenge** | Four AI levels: Easy, Normal, Hard, and Expert. Expert can think for up to about four seconds per move. |
+| 👥 **Play a friend** | Choose *Two players* when starting a game to take turns on the same computer. |
 | 🌐 **Play your way** | Switch between English and Japanese during a game. Your choice is remembered locally. |
-| ↩️ **Try another move** | Undo back to your previous turn without losing the rest of the match. |
+| ↩️ **Try another move** | Undo your last move without losing the rest of the match. In a two-player game, each undo takes back one move. |
 | 🎬 **Watch every move** | The AI's tiles glide from the factory to its board, and round scoring counts up line by line (+2, +3, −1…) like the physical game. Animations can be set to Normal, Fast, or Off. |
 | 📈 **Review the game** | After the final score, see an evaluation graph of the whole match, replay it move by move, and compare each move with the AI's suggestion. Evaluations stay hidden while you play. |
 | 🧠 **Stay in the flow** | The AI searches in a Web Worker, so the board stays responsive while it thinks. |

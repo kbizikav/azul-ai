@@ -14,10 +14,10 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"><i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c4"></i></span>
-        <h1>AZUL <small data-i18n="tagline">vs AI</small></h1>
+        <h1>AZUL <small id="tagline" data-i18n="tagline">vs AI</small></h1>
       </div>
       <nav class="actions">
-        <button id="undo" class="ghost" data-i18n-title="undoTitle" title="Go back to your previous turn"><span aria-hidden="true">↶</span> <span data-i18n="undo">Undo</span></button>
+        <button id="undo" class="ghost" data-i18n-title="undoTitle" title="Take back your last move"><span aria-hidden="true">↶</span> <span data-i18n="undo">Undo</span></button>
         <button id="rules-btn" class="ghost"><span aria-hidden="true">?</span> <span data-i18n="rules">Rules</span></button>
         <button id="settings-btn" class="ghost"><span aria-hidden="true">⚙</span> <span data-i18n="settings">Settings</span></button>
         <button id="new-game" class="primary" data-i18n="newGame">New game</button>
@@ -44,6 +44,11 @@
       <form method="dialog" class="modal-box">
         <h2 data-i18n="newGameTitle">Start a new game</h2>
         <fieldset class="choice">
+          <legend data-i18n="opponentLabel">Opponent</legend>
+          <label><input type="radio" name="opponent" value="ai" /><span data-i18n="opponentAi">AI</span></label>
+          <label><input type="radio" name="opponent" value="human" /><span data-i18n="opponentHuman">Two players (same PC)</span></label>
+        </fieldset>
+        <fieldset class="choice" id="level-choice">
           <legend data-i18n="levelLabel">Difficulty</legend>
           <label><input type="radio" name="level" value="easy" /><span data-level-label="easy">Easy</span></label>
           <label><input type="radio" name="level" value="normal" /><span data-level-label="normal">Normal</span></label>
@@ -52,8 +57,8 @@
         </fieldset>
         <fieldset class="choice">
           <legend data-i18n="startLabel">First player</legend>
-          <label><input type="radio" name="start" value="human" /><span data-i18n="startYou">You</span></label>
-          <label><input type="radio" name="start" value="ai" /><span data-i18n="startAi">AI</span></label>
+          <label><input type="radio" name="start" value="human" /><span id="start-first" data-i18n="startYou">You</span></label>
+          <label><input type="radio" name="start" value="ai" /><span id="start-second" data-i18n="startAi">AI</span></label>
           <label><input type="radio" name="start" value="random" /><span data-i18n="startRandom">Random</span></label>
         </fieldset>
         <div class="modal-actions">

@@ -13,6 +13,10 @@ export interface MoveSummary {
 export interface Copy {
   pageTitle: string;
   tagline: string;
+  taglinePvp: string;
+  opponentLabel: string;
+  opponentAi: string;
+  opponentHuman: string;
   levelLabel: string;
   startLabel: string;
   languageLabel: string;
@@ -49,6 +53,8 @@ export interface Copy {
   close: string;
   you: string;
   ai: string;
+  player1: string;
+  player2: string;
   colors: readonly string[];
   firstPlayerMarker: string;
   factory: (number: number) => string;
@@ -72,6 +78,7 @@ export interface Copy {
   bonusTitle: string;
   youWin: string;
   aiWin: string;
+  playerWins: (name: string) => string;
   draw: string;
   finalStatus: (result: string, humanScore: number, aiScore: number) => string;
   aiThinking: (round: number) => string;
@@ -79,6 +86,7 @@ export interface Copy {
   scoring: (round: number) => string;
   chooseDestination: (round: number, color: string) => string;
   yourTurn: (round: number) => string;
+  playerTurn: (round: number, name: string) => string;
   waiting: string;
   review: string;
   reviewTitle: string;
@@ -90,8 +98,6 @@ export interface Copy {
   evalLabel: string;
   evalValue: (value: string) => string;
   evalChange: (before: string, after: string) => string;
-  youBetter: string;
-  aiBetter: string;
   evenEval: string;
   decided: string;
   analyzing: (done: number, total: number) => string;
@@ -114,6 +120,10 @@ const COPY: Record<Locale, Copy> = {
   en: {
     pageTitle: 'Azul — Play against AI',
     tagline: 'vs AI',
+    taglinePvp: '2 players',
+    opponentLabel: 'Opponent',
+    opponentAi: 'AI',
+    opponentHuman: 'Two players (same PC)',
     levelLabel: 'Difficulty',
     startLabel: 'First player',
     languageLabel: 'Language',
@@ -129,7 +139,7 @@ const COPY: Record<Locale, Copy> = {
     startGame: 'Start',
     cancel: 'Cancel',
     undo: 'Undo',
-    undoTitle: 'Go back to your previous turn',
+    undoTitle: 'Take back your last move',
     rules: 'Rules',
     moveLog: 'Moves',
     levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard', max: 'Expert' },
@@ -150,6 +160,8 @@ const COPY: Record<Locale, Copy> = {
     close: 'Close',
     you: 'You',
     ai: 'AI',
+    player1: 'Player 1',
+    player2: 'Player 2',
     colors: ['blue', 'yellow', 'red', 'black', 'white'],
     firstPlayerMarker: 'first-player marker',
     factory: (number: number): string => `Factory ${number}`,
@@ -173,6 +185,7 @@ const COPY: Record<Locale, Copy> = {
     bonusTitle: 'End-of-game bonuses',
     youWin: 'You win!',
     aiWin: 'AI wins',
+    playerWins: (name: string): string => `${name} wins!`,
     draw: 'Draw',
     finalStatus: (result: string, humanScore: number, aiScore: number): string => `Game over — ${result} (${humanScore}–${aiScore})`,
     aiThinking: (round: number): string => `Round ${round} · AI is thinking…`,
@@ -180,6 +193,7 @@ const COPY: Record<Locale, Copy> = {
     scoring: (round: number): string => `Round ${round} · Scoring…`,
     chooseDestination: (round: number, color: string): string => `Round ${round} · Choose a line for ${color} (Esc to cancel)`,
     yourTurn: (round: number): string => `Round ${round} · Your turn. Choose a tile from a factory or the center.`,
+    playerTurn: (round: number, name: string): string => `Round ${round} · ${name}'s turn. Choose a tile from a factory or the center.`,
     waiting: 'Choose your settings to start a new game.',
     review: 'Review',
     reviewTitle: 'Game review',
@@ -191,8 +205,6 @@ const COPY: Record<Locale, Copy> = {
     evalLabel: 'Evaluation',
     evalValue: (value: string): string => value,
     evalChange: (before: string, after: string): string => `${before} → ${after}`,
-    youBetter: 'You',
-    aiBetter: 'AI',
     evenEval: 'Even',
     decided: 'decided',
     analyzing: (done: number, total: number): string => `Analyzing… ${done}/${total}`,
@@ -213,6 +225,10 @@ const COPY: Record<Locale, Copy> = {
   ja: {
     pageTitle: 'Azul — AI対戦',
     tagline: 'vs AI',
+    taglinePvp: '2人対戦',
+    opponentLabel: '対戦相手',
+    opponentAi: 'AI',
+    opponentHuman: '人(同じPCで交代)',
     levelLabel: '強さ',
     startLabel: '先手',
     languageLabel: '言語',
@@ -228,7 +244,7 @@ const COPY: Record<Locale, Copy> = {
     startGame: '開始',
     cancel: 'キャンセル',
     undo: '1手戻す',
-    undoTitle: '自分の直前の手まで戻す',
+    undoTitle: '直前に指した手を取り消す',
     rules: 'ルール',
     moveLog: '棋譜',
     levels: { easy: 'かんたん', normal: 'ふつう', hard: 'つよい', max: '最強' },
@@ -249,6 +265,8 @@ const COPY: Record<Locale, Copy> = {
     close: '閉じる',
     you: 'あなた',
     ai: 'AI',
+    player1: 'プレイヤー1',
+    player2: 'プレイヤー2',
     colors: ['青', '黄', '赤', '黒', '白'],
     firstPlayerMarker: '先手マーカー',
     factory: (number: number): string => `工場${number}`,
@@ -272,6 +290,7 @@ const COPY: Record<Locale, Copy> = {
     bonusTitle: '終了ボーナス',
     youWin: 'あなたの勝ち!',
     aiWin: 'AIの勝ち',
+    playerWins: (name: string): string => `${name}の勝ち!`,
     draw: '引き分け',
     finalStatus: (result: string, humanScore: number, aiScore: number): string => `ゲーム終了 — ${result}(${humanScore} 対 ${aiScore})`,
     aiThinking: (round: number): string => `ラウンド ${round} · AIが考えています…`,
@@ -279,6 +298,7 @@ const COPY: Record<Locale, Copy> = {
     scoring: (round: number): string => `ラウンド ${round} · 得点計算中…`,
     chooseDestination: (round: number, color: string): string => `ラウンド ${round} · ${color}を置く段を選んでください(Escで取り消し)`,
     yourTurn: (round: number): string => `ラウンド ${round} · あなたの番です。工場か中央のタイルを選んでください`,
+    playerTurn: (round: number, name: string): string => `ラウンド ${round} · ${name}の番です。工場か中央のタイルを選んでください`,
     waiting: '設定を選んで新しいゲームを始めてください',
     review: '振り返る',
     reviewTitle: '対局の振り返り',
@@ -290,8 +310,6 @@ const COPY: Record<Locale, Copy> = {
     evalLabel: '評価値',
     evalValue: (value: string): string => value,
     evalChange: (before: string, after: string): string => `${before} → ${after}`,
-    youBetter: 'あなた',
-    aiBetter: 'AI',
     evenEval: '互角',
     decided: '確定',
     analyzing: (done: number, total: number): string => `解析中… ${done}/${total}`,
